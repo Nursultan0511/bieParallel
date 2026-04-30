@@ -1,75 +1,90 @@
 #pragma once
-#include <vector>
+
+#include <algorithm>
 #include <cstdlib>
+#include <vector>
 
-// ═══════════════════════════════════════════════════════════
-//  НИЙТЛЭГ ХЭРЭГСЛҮҮД
-//  Бүх хувилбарт ашиглагдах үндсэн функцүүд
-// ═══════════════════════════════════════════════════════════
-
-// ── Max-Heap шинжийг хангах (дахин зохицуулах) ──────────
-// arr  : эрэмдэх массив
-// n    : авч үзэх дэд массивын хэмжээ
-// i    : эхлэх зангилааны индекс
+// Heap дотор i индексээс эхэлсэн дэд модыг max-heap шинжтэй болгоно.
 inline void heapify(std::vector<int>& arr, int n, int i) {
-    int largest = i;          // Эцэг зангилааг хамгийн том гэж үзнэ
-    int left    = 2 * i + 1;  // Зүүн хүүхэд
-    int right   = 2 * i + 2;  // Баруун хүүхэд
+    while (true) {
+        int largest = i;
+        int left = 2 * i + 1;
+        int right = 2 * i + 2;
 
-    // Зүүн хүүхэд хамгийн том уу?
-    if (left < n && arr[left] > arr[largest])
-        largest = left;
+        if (left < n && arr[left] > arr[largest]) {
+            largest = left;
+        }
+        if (right < n && arr[right] > arr[largest]) {
+            largest = right;
+        }
+        if (largest == i) {
+            break;
+        }
 
-    // Баруун хүүхэд хамгийн том уу?
-    if (right < n && arr[right] > arr[largest])
-        largest = right;
-
-    // Эцэг нь хамгийн том биш бол солиод рекурс хий
-    if (largest != i) {
         std::swap(arr[i], arr[largest]);
-        heapify(arr, n, largest);
+        i = largest;
     }
 }
 
+// HeapSort алгоритмаар vector-ийг өсөх дарааллаар эрэмбэлнэ.
 inline void heapSort(std::vector<int>& arr) {
-    int n = arr.size();
+    int n = static_cast<int>(arr.size());
+    if (n <= 1) {
+        return;
+    }
 
-    // 1-р үе: Max-heap байгуулах (доороос дээш)
-    for (int i = n / 2 - 1; i >= 0; i--)
+    for (int i = n / 2 - 1; i >= 0; i--) {
         heapify(arr, n, i);
+    }
 
-    // 2-р үе: Heap-ээс элементийг нэг нэгээр авч хадгалах
     for (int i = n - 1; i > 0; i--) {
-        std::swap(arr[0], arr[i]); // Хамгийн том элементийг эцэст нь тавих
-        heapify(arr, i, 0);        // Үлдсэн хэсгийг дахин heap болгох
+        std::swap(arr[0], arr[i]);
+        heapify(arr, i, 0);
     }
 }
 
-// ── Эрэмдсэн хэсгүүдийг нийлүүлэх ──────────────────────
+// Хоёр дараалсан эрэмбэлэгдсэн хэсгийг нэг эрэмбэлэгдсэн хэсэг болгон нийлүүлнэ.
 inline void mergeSorted(std::vector<int>& arr, int left, int mid, int right) {
+    if (left >= right || mid >= right) {
+        return;
+    }
+
     std::vector<int> temp(right - left + 1);
-    int i = left, j = mid + 1, k = 0;
+    int i = left;
+    int j = mid + 1;
+    int k = 0;
 
-    while (i <= mid && j <= right)
+    while (i <= mid && j <= right) {
         temp[k++] = (arr[i] <= arr[j]) ? arr[i++] : arr[j++];
-    while (i <= mid)   temp[k++] = arr[i++];
-    while (j <= right) temp[k++] = arr[j++];
+    }
+    while (i <= mid) {
+        temp[k++] = arr[i++];
+    }
+    while (j <= right) {
+        temp[k++] = arr[j++];
+    }
 
-    for (int x = 0; x < k; x++)
+    for (int x = 0; x < k; x++) {
         arr[left + x] = temp[x];
+    }
 }
 
-// ── Тест өгөгдөл үүсгэх ─────────────────────────────────
+// Бүх хувилбар ижил оролт дээр ажиллахын тулд тогтмол seed-тэй random өгөгдөл үүсгэнэ.
 inline std::vector<int> generateRandom(int n, unsigned seed = 42) {
-    srand(seed);
     std::vector<int> arr(n);
-    for (int i = 0; i < n; i++) arr[i] = rand() % 1000000;
+    srand(seed);
+    for (int i = 0; i < n; i++) {
+        arr[i] = rand() % 1000000;
+    }
     return arr;
 }
 
-// ── Эрэмдэлт зөв эсэхийг шалгах ────────────────────────
+// Эрэмбэлэлтийн үр дүн өсөх дараалалтай эсэхийг шалгана.
 inline bool isSorted(const std::vector<int>& arr) {
-    for (size_t i = 1; i < arr.size(); i++)
-        if (arr[i] < arr[i - 1]) return false;
+    for (size_t i = 1; i < arr.size(); i++) {
+        if (arr[i] < arr[i - 1]) {
+            return false;
+        }
+    }
     return true;
 }

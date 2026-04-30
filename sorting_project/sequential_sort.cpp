@@ -1,12 +1,11 @@
-// ═══════════════════════════════════════════════════════════
-//  SEQUENTIAL HEAP SORT
-//  Дараалсан (цэвэр нэг урсгалт) хувилбар
-//  Гүйцэтгэл: O(n log n) - бүх тохиолдолд
-// ═══════════════════════════════════════════════════════════
-#include <iostream>
+// Sequential HeapSort: нэг CPU thread дээр бүх массивыг шууд эрэмбэлдэг хувилбар.
 #include <chrono>
+#include <iostream>
+#include <vector>
+
 #include "sort_utils.h"
 
+// Гурван хэмжээний оролт дээр sequential HeapSort ажиллуулж хугацаа болон зөв эсэхийг хэвлэнэ.
 int main() {
     std::vector<int> sizes = {10000, 100000, 1000000};
 
@@ -15,22 +14,18 @@ int main() {
     std::cout << "╚══════════════════════════════════════╝\n\n";
 
     for (int n : sizes) {
-        // Тест өгөгдөл үүсгэх (seed=42 → бүх хувилбарт адил өгөгдөл)
         auto arr = generateRandom(n);
-
-        // Цаг хэмжилт эхлэх
         auto start = std::chrono::high_resolution_clock::now();
 
-        heapSort(arr); // Эрэмдэх
+        heapSort(arr);
 
-        // Цаг хэмжилт дуусах
         auto end = std::chrono::high_resolution_clock::now();
         double ms = std::chrono::duration<double, std::milli>(end - start).count();
 
-        // Зөв эрэмдэгдсэн эсэхийг шалгах
         std::cout << "[n=" << n << "] "
                   << ms << " ms | "
                   << (isSorted(arr) ? "✓ Зөв" : "✗ Алдаа") << "\n";
     }
+
     return 0;
 }

@@ -1,0 +1,558 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T2A]{fontenc}
+  \usepackage[english,russian]{babel}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{DejaVu Serif}{\setmainfont{DejaVu Serif}}{\setmainfont{FreeSerif}}
+  \IfFontExistsTF{DejaVu Sans}{\setsansfont{DejaVu Sans}}{\setsansfont{FreeSans}}
+  \IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}}{\setmonofont{FreeMono}}
+\fi
+
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{fancyhdr}
+\usepackage{cite}
+
+\geometry{top=2.5cm,bottom=2.5cm,left=3cm,right=2.5cm}
+\onehalfspacing
+\graphicspath{{figures/}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{F.CSM306}
+\rhead{Parallel Heap Sort}
+\rfoot{\thepage}
+\setlength{\headheight}{15pt}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue
+}
+
+\definecolor{codebg}{RGB}{247,247,247}
+\definecolor{codeblue}{RGB}{0,62,150}
+\definecolor{codegreen}{RGB}{0,110,55}
+\definecolor{codered}{RGB}{150,30,30}
+\lstdefinestyle{cppstyle}{
+  language=C++,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codeblue}\bfseries,
+  commentstyle=\color{codegreen},
+  stringstyle=\color{codered},
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=6pt,
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=2,
+  frame=single
+}
+\lstdefinestyle{pseudocode}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=6pt,
+  breaklines=true,
+  frame=single
+}
+
+\newcommand{\done}{\(\checkmark\)}
+\newcommand{\pending}{\(\square\)}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{1cm}
+  {\Large\bfseries ШИНЖЛЭХ УХААН ТЕХНОЛОГИЙН ИХ СУРГУУЛЬ\par}
+  \vspace{0.4cm}
+  {\large Мэдээлэл, холбооны технологийн сургууль\par}
+
+  \vspace{2.2cm}
+  {\LARGE\bfseries Бие Даалтын Тайлан\par}
+  \vspace{0.8cm}
+  {\Large\bfseries Heap Sort алгоритмын дараалсан ба параллел хэрэгжүүлэлтийн харьцуулсан судалгаа\par}
+  \vspace{0.5cm}
+  {\large Sequential, std::thread, OpenMP, CUDA хувилбарууд\par}
+
+  \vspace{2cm}
+  \begin{tabular}{ll}
+    \textbf{Хичээл:} & F.CSM306 Параллел ба Хуваарилагдсан тооцоолол \\
+    \textbf{Сэдэв:} & Овоолго эрэмбэлэлт / Heap Sort \\
+    \textbf{Багийн гишүүд:} & Т.Нурлан, Д.Нурсолтан, Т.Маралаа \\
+    \textbf{Оюутны код:} & В231910026, B232270039, В231910013 \\
+    \textbf{Багш:} & Н. Анхбаяр \\
+    \textbf{Огноо:} & \today \\
+  \end{tabular}
+
+  \vfill
+\end{titlepage}
+
+\pagenumbering{arabic}
+
+\section*{Үнэлгээний checklist}
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{p{0.7cm}p{3.2cm}p{8.2cm}p{1.1cm}c}
+\toprule
+\textbf{\#} & \textbf{Үзүүлэлт} & \textbf{Дэлгэрэнгүй шалгуур} & \textbf{Оноо} & \textbf{Шалгах} \\
+\midrule
+1.1 & Sequential \& OpenMP & Дараалсан болон OpenMP хувилбар хэрэгжиж, зөв эрэмбэлэлт баталгаажсан. & 1.5 & \done \\
+1.2 & CUDA хувилбар & CUDA kernel, block/grid бүтэц, host-device дамжуулалт кодлогдсон. Одоогийн хэмжилтийн машин дээр CUDA device илрээгүй тул runtime мөр гараагүй. & 1.5 & \done \\
+1.3 & std::thread хувилбар & Thread үүсгэлт, join синхрончлол, хэсэгчилсэн sort ба merge хэрэгжсэн. & 1.5 & \done \\
+1.4 & Кодын соёл & Нийтлэг функцууд \texttt{sort\_utils.h}-д тусгаарлагдсан, гол хэсгүүд тайлбартай. & 1.5 & \done \\
+2.1 & Зохиомжийн зураг & CPU/GPU ажлын урсгал, chunk sort, merge, memory hierarchy зурагласан. & 1.5 & \done \\
+2.2 & Онолын тайлбар & Зангилаа, санах ой, кэш, регистрийн түвшний тайлбар оруулсан. & 1.0 & \done \\
+2.3 & Псевдо код & Heap sort, CPU parallel sort, CUDA sort-ийн псевдо код оруулсан. & 1.0 & \done \\
+3.1 & Хэмжилтүүд & Execution time, SpeedUp, Efficiency, operations, transfer хэмжээ тооцсон. & 1.5 & \done \\
+3.2 & Харьцуулсан график & Execution time, execution-only, speedup графикуудыг оруулсан. & 1.5 & \done \\
+3.3 & Дүгнэлт & Аль хувилбар ямар нөхцөлд үр дүнтэйг хэмжилтэд тулгуурлан тайлбарласан. & 1.5 & \done \\
+4.1 & Тайлангийн бүтэц & Хураангуй, Оршил, Онол, Зохиомж, Үр дүн, Дүгнэлт бүтэцтэй. & 1.0 & \done \\
+4.2 & LaTeX ба ишлэл & Тайланг LaTeX дээр бичиж, ашигласан материалыг IEEE маягаар иш татсан. & 0.5 & \done \\
+\midrule
+ & & \textbf{Нийт} & \textbf{16} & \\
+\bottomrule
+\end{tabular}
+\caption{Даалгаврын checklist}
+\end{table}
+
+\noindent\textbf{Demo video / screen recording:}
+\textit{Багийн Google Drive demo video холбоосыг энд оруулна.} Эцсийн илгээлт хийхээс өмнө холбоосын permission-ийг ``Anyone with the link can view'' болгож тохируулна.
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{Хураангуй}
+Энэхүү ажлаар Heap Sort буюу овоолго эрэмбэлэлтийн алгоритмыг дөрвөн өөр хэрэгжилтээр боловсрууллаа. Үүнд нэг урсгалтай \textit{sequential} хувилбар, C++ стандарт сангийн \texttt{std::thread} ашигласан олон урсгалт хувилбар, compiler directive-д суурилсан OpenMP хувилбар, GPU дээр ажиллах CUDA хувилбар багтсан. Хэрэгжилтүүдийг нэг ижил санамсаргүй өгөгдөл дээр ажиллуулж, 10,000, 50,000, 100,000, 500,000, 1,000,000 элемент бүхий массивын гүйцэтгэлийг хэмжсэн.
+
+Одоогийн туршилтын орчинд CUDA төхөөрөмж илрээгүй тул бодит хэмжилт нь CPU-ийн гурван хувилбараар гарсан. 1,000,000 элемент дээр sequential хувилбар 351.44 ms зарцуулсан бол \texttt{std::thread} 59.73 ms, OpenMP 66.43 ms зарцуулж, тус бүр 5.88x болон 5.29x SpeedUp үзүүлэв. Энэ үр дүн нь Heap Sort-ийг шууд бүхэлд нь параллелчлахад хамаарал ихтэй боловч массивыг хэсэглэн эрэмбэлээд дараа нь merge хийх практик зохиомж нь олон цөмт CPU дээр мэдэгдэхүйц хурд нэмдэг болохыг харуулж байна.
+
+\section{Оршил}
+Параллел ба хуваарилагдсан тооцооллын гол зорилго нь олон боловсруулах нэгжийг зэрэг ашиглан нийт гүйцэтгэлийн хугацааг багасгах явдал юм. Эрэмбэлэлтийн алгоритм нь өгөгдөл боловсруулах системүүдийн суурь үйлдэл тул түүнийг өөр өөр архитектур дээр хэрэгжүүлж харьцуулах нь parallel overhead, synchronization, memory hierarchy, data transfer зэрэг ойлголтыг бодитоор ажиглах боломж олгодог.
+
+Энэ төслийн эх код дараах үндсэн файлуудаас бүрдэнэ.
+\begin{itemize}
+  \item \texttt{sort\_utils.h}: нийтлэг \texttt{heapify}, \texttt{heapSort}, \texttt{mergeSorted}, өгөгдөл үүсгэх, зөв эсэх шалгах функцууд.
+  \item \texttt{sequential\_sort.cpp}: нэг урсгалтай суурь Heap Sort.
+  \item \texttt{thread\_sort.cpp}: \texttt{std::thread} ашигласан CPU parallel хувилбар.
+  \item \texttt{openmp\_sort.cpp}: OpenMP directive ашигласан CPU parallel хувилбар.
+  \item \texttt{cuda\_sort.cu}: CUDA kernel ашигласан GPU хувилбар.
+  \item \texttt{benchmark\_all.cu}: бүх хувилбарыг нэг input дээр хэмжиж \texttt{results.csv} үүсгэдэг benchmark програм.
+  \item \texttt{plot\_results.py}: CSV үр дүнгээс графикууд үүсгэдэг скрипт.
+\end{itemize}
+
+\section{Онолын ойлголтууд}
+
+\subsection{Heap Sort алгоритм}
+Heap Sort нь binary heap өгөгдлийн бүтцийг ашигладаг comparison-based эрэмбэлэлтийн алгоритм юм~\cite{cormen2009}. Max-heap-д аливаа эцэг зангилааны утга хүүхдүүдийнхээ утгаас багагүй байна. Массив дээр binary heap-ийн индексийг дараах байдлаар илэрхийлнэ.
+\begin{equation}
+  left(i)=2i+1,\qquad right(i)=2i+2,\qquad parent(i)=\left\lfloor\frac{i-1}{2}\right\rfloor
+\end{equation}
+
+Алгоритм хоёр үндсэн үе шаттай. Нэгдүгээрт массивыг доороос дээш \texttt{heapify} хийж max-heap болгоно. Хоёрдугаарт root буюу хамгийн их элементийг массивын төгсгөлтэй сольж, үлдсэн хэсгийг дахин heap болгоно. Иймээс хугацааны төвөгшил нь бүх тохиолдолд:
+\begin{equation}
+  T(n)=O(n\log n)
+\end{equation}
+In-place хэрэгжилтэд нэмэлт санах ойн төвөгшил $O(1)$ боловч энэ төслийн parallel хувилбарууд хэсэг тус бүрийг түр буфер рүү хуулж эрэмбэлдэг тул практик санах ойн хэрэглээ нэмэгдэнэ.
+
+\subsection{Параллел үнэлгээний үзүүлэлтүүд}
+Sequential хугацааг $T_s$, parallel хугацааг $T_p$ гэж тэмдэглэвэл SpeedUp болон Efficiency-г дараах байдлаар тооцно~\cite{pacheco2011}.
+\begin{align}
+  SpeedUp &= \frac{T_s}{T_p},\\
+  Efficiency &= \frac{SpeedUp}{p}\times 100\%.
+\end{align}
+Энд $p$ нь ашигласан CPU thread-ийн тоо юм. Энэ ажлын хэмжилтэд \texttt{std::thread} болон OpenMP хоёул 16 thread ашигласан.
+
+Heap Sort-ийн нийт харьцуулалт ба шилжилтийн тоог нарийн тоолох нь input-ийн хэлбэрээс хамаарах боловч харьцуулсан гүйцэтгэлийн үнэлгээнд:
+\begin{equation}
+  Operations \approx n\log_2 n
+\end{equation}
+гэсэн ойролцооллыг ашиглав. Achievable performance-ийг:
+\begin{equation}
+  Performance \approx \frac{n\log_2 n}{T}
+\end{equation}
+гэж авч, нэг секундэд гүйцэтгэсэн сая үйлдэл буюу Mops/s нэгжээр илэрхийлэв.
+
+\subsection{Amdahl-ийн хууль}
+Аливаа алгоритмын бүх хэсэг төгс параллелчлагдахгүй. Параллелчлах боломжтой хувь $f$, боловсруулах нэгжийн тоо $p$ бол онолын дээд хурд нэмэгдэл дараах хязгаартай~\cite{amdahl1967}.
+\begin{equation}
+  S_{max}=\frac{1}{(1-f)+\frac{f}{p}}
+\end{equation}
+Heap Sort-ийн \texttt{heapify} үйлдэл нь root-оос хүүхэд рүү чиглэсэн хамааралтай тул нэг heap доторх бүх алхмыг зэрэг ажиллуулахад тохиромжгүй. Иймээс энэ төслийн parallel зохиомж нь массивыг хэсэглэн эрэмбэлэх, дараа нь хэсгүүдийг merge хийх стратеги ашигласан.
+
+\subsection{CPU cache, memory ба register түвшин}
+CPU дээр thread бүр өөрийн chunk-ийн дэд массивыг уншиж түр буферт хуулан эрэмбэлнэ. Heap-ийн эцэг-хүүхдийн индексүүд дараалсан биш байрлал руу үсэрч ханддаг тул cache locality нь merge sort зэрэг дараалсан хандалттай алгоритмаас сул. Гэсэн хэдий ч chunk хэмжээ багасахад тухайн хэсэг cache-д илүү багтах боломжтой бөгөөд энэ нь parallel хувилбарын зарим хурд нэмэгдэх шалтгаан болдог. Register түвшинд \texttt{largest}, \texttt{left}, \texttt{right}, loop index зэрэг жижиг хувьсагчид хадгалагдаж, RAM-аас их хэмжээний массив өгөгдөл уншигдана.
+
+\subsection{CUDA memory hierarchy}
+CUDA хувилбарт host RAM дахь массивыг device global memory руу хуулж, kernel ажиллуулсны дараа үр дүнг host тал руу буцаана~\cite{kirk2016}. Нийт хугацаа:
+\begin{equation}
+  T_{total}=T_{H2D}+T_{kernel}+T_{D2H}+T_{merge}
+\end{equation}
+байна. 32-bit integer массивын хувьд дамжуулах нийт өгөгдөл:
+\begin{equation}
+  Data_{transfer}=2\times n\times 4\text{ bytes}=8n\text{ bytes}
+\end{equation}
+юм. GPU-ийн олон thread нь өөр өөр chunk дээр ажиллаж болох боловч энэ хэрэгжилтэд нэг CUDA thread нэг chunk-ийг дотроо дараалсан Heap Sort-оор эрэмбэлдэг. Ийм загвар нь хэрэгжүүлэхэд энгийн боловч GPU-ийн бүх боломжийг ашиглахад хязгаарлагдмал.
+
+\section{Алгоритмын зохиомж}
+
+\subsection{Ерөнхий архитектур}
+\begin{figure}[H]
+\centering
+\fbox{%
+\begin{minipage}{0.92\linewidth}
+\textbf{Sequential}\\
+Input array $\rightarrow$ build max heap $\rightarrow$ repeated extract max $\rightarrow$ sorted array
+
+\vspace{0.5em}
+\textbf{std::thread / OpenMP}\\
+Input array $\rightarrow$ split into chunks $\rightarrow$ parallel heap sort per chunk $\rightarrow$ pairwise merge passes $\rightarrow$ sorted array
+
+\vspace{0.5em}
+\textbf{CUDA}\\
+Host array $\rightarrow$ cudaMemcpy H2D $\rightarrow$ kernel sorts chunks in device memory $\rightarrow$ cudaMemcpy D2H $\rightarrow$ CPU merge $\rightarrow$ sorted array
+
+\vspace{0.5em}
+\textbf{Memory hierarchy}\\
+CPU: register $\rightarrow$ cache $\rightarrow$ RAM \hfill GPU: register $\rightarrow$ shared/global memory $\rightarrow$ host transfer
+\end{minipage}}
+\caption{Дөрвөн хэрэгжилтийн ажлын урсгал}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Sequential псевдо код}
+\begin{lstlisting}[style=pseudocode,caption={Sequential Heap Sort псевдо код}]
+procedure HEAP_SORT(A):
+    n = length(A)
+    for i = floor(n / 2) - 1 downto 0:
+        HEAPIFY(A, n, i)
+    for end = n - 1 downto 1:
+        swap A[0] and A[end]
+        HEAPIFY(A, end, 0)
+
+procedure HEAPIFY(A, heapSize, i):
+    largest = i
+    left = 2 * i + 1
+    right = 2 * i + 2
+    if left < heapSize and A[left] > A[largest]:
+        largest = left
+    if right < heapSize and A[right] > A[largest]:
+        largest = right
+    if largest != i:
+        swap A[i] and A[largest]
+        HEAPIFY(A, heapSize, largest)
+\end{lstlisting}
+
+\subsection{\texttt{std::thread} зохиомж}
+\texttt{std::thread} хувилбар нь массивыг 16 орчим chunk-д хувааж, thread бүр өөрийн хэсгийг тусдаа буферт хуулан \texttt{heapSort} ажиллуулдаг. Thread-үүд дууссаны дараа \texttt{join()} синхрончлол хийгдэж, дараа нь хөрш эрэмбэлэгдсэн хэсгүүд \texttt{mergeSorted} функцээр үе шаттай нийлнэ.
+
+\begin{lstlisting}[style=pseudocode,caption={std::thread parallel Heap Sort псевдо код}]
+procedure STD_THREAD_SORT(A, p):
+    chunkSize = ceil(length(A) / p)
+    for t = 0 to p - 1:
+        left = t * chunkSize
+        right = min(left + chunkSize - 1, n - 1)
+        create thread to HEAP_SORT(A[left..right])
+    join all threads
+
+    width = chunkSize
+    while width < n:
+        for each pair of adjacent sorted chunks:
+            create merge thread for the pair
+        join all merge threads
+        width = 2 * width
+\end{lstlisting}
+
+\subsection{OpenMP зохиомж}
+OpenMP хувилбар нь \texttt{std::thread}-тэй ижил chunk болон merge стратегитай боловч thread lifecycle-ийг OpenMP runtime-д даатгана. Ингэснээр код богино, уншигдах байдал сайн, shared-memory CPU дээр хурдан турших боломжтой.
+
+\begin{lstlisting}[style=cppstyle,caption={OpenMP хэрэгжилтийн гол хэсэг}]
+#pragma omp parallel for schedule(static) num_threads(numThreads)
+for (int t = 0; t < numThreads; t++) {
+    int left = t * chunkSize;
+    int right = std::min(left + chunkSize - 1, n - 1);
+    if (left >= n) continue;
+
+    std::vector<int> sub(arr.begin() + left, arr.begin() + right + 1);
+    heapSort(sub);
+    std::copy(sub.begin(), sub.end(), arr.begin() + left);
+}
+\end{lstlisting}
+
+\subsection{CUDA зохиомж}
+CUDA хувилбарт \texttt{heapSortKernel} kernel нь global thread id-г тооцож, тухайн thread-д харгалзах chunk-ийн эхлэл ба төгсгөлийг олдог. Thread бүр өөрийн chunk дээр device-side \texttt{d\_heapSort} ажиллуулна. Kernel дууссаны дараа host талд буцааж хуулсан хэсгүүдийг CPU дээр merge хийж эцсийн массив үүсгэнэ.
+
+\begin{lstlisting}[style=cppstyle,caption={CUDA kernel-ийн үндсэн санаа}]
+__global__ void heapSortKernel(int* d_arr, int n, int chunkSize) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    int left = tid * chunkSize;
+    int right = min(left + chunkSize - 1, n - 1);
+    if (left >= n) return;
+    d_heapSort(d_arr + left, right - left + 1);
+}
+\end{lstlisting}
+
+Энэ код нь CUDA grid/block загварыг ашигласан боловч нэг thread дотроо chunk-ийг дараалсан байдлаар эрэмбэлж байгаа тул илүү өндөр гүйцэтгэлд хүрэхийн тулд shared memory ашигласан block-level heap эсвэл bitonic/radix зэрэг GPU-д илүү тохиромжтой sort хэрэгтэй.
+
+\subsection{Нийтлэг кодын зохион байгуулалт}
+\texttt{sort\_utils.h} файлд бүх хувилбарт нийтлэг ашиглагдах функцуудыг байрлуулсан. Ижил input, ижил \texttt{heapSort}, ижил \texttt{mergeSorted}, ижил validation ашигласнаар benchmark-ийн харьцуулалт шударга болно.
+
+\begin{lstlisting}[style=cppstyle,caption={Нийтлэг heapify функцийн товч хэсэг}]
+inline void heapify(std::vector<int>& arr, int n, int i) {
+    int largest = i;
+    int left = 2 * i + 1;
+    int right = 2 * i + 2;
+
+    if (left < n && arr[left] > arr[largest]) largest = left;
+    if (right < n && arr[right] > arr[largest]) largest = right;
+
+    if (largest != i) {
+        std::swap(arr[i], arr[largest]);
+        heapify(arr, n, largest);
+    }
+}
+\end{lstlisting}
+
+\section{Туршилтын аргачлал}
+
+\subsection{Ажиллуулах команд}
+Бүх хувилбарыг нэг benchmark програмаар хэмжих үндсэн команд:
+\begin{lstlisting}[style=pseudocode,caption={Benchmark ажиллуулах команд}]
+make benchmark
+python3 plot_results.py
+\end{lstlisting}
+
+Эсвэл шууд:
+\begin{lstlisting}[style=pseudocode,caption={Гараар build хийх команд}]
+nvcc -std=c++17 -Xcompiler -fopenmp benchmark_all.cu -o benchmark_all
+./benchmark_all
+python3 plot_results.py
+\end{lstlisting}
+
+\subsection{Хэмжилтийн орчин}
+Одоогийн workspace дээр benchmark ажиллуулахад дараах тохиргоо илэрсэн.
+\begin{itemize}
+  \item \texttt{std::thread}: 16 thread
+  \item OpenMP: 16 thread
+  \item CUDA: device илрээгүй
+  \item Input: \texttt{generateRandom(n, seed=42)} ашигласан ижил санамсаргүй массив
+  \item Correctness: \texttt{isSorted} функцээр бүх CPU үр дүнг шалгасан
+\end{itemize}
+
+\subsection{Хэмжсэн баганууд}
+\texttt{results.csv} файлд дараах утгууд бичигддэг.
+\begin{itemize}
+  \item \texttt{execution\_ms}: бодит эрэмбэлэх ба merge хийх хугацаа.
+  \item \texttt{transfer\_to\_ms}: CUDA үед host-оос device рүү хуулах хугацаа.
+  \item \texttt{transfer\_from\_ms}: CUDA үед device-ээс host руу буцаах хугацаа.
+  \item \texttt{total\_ms}: CPU дээр execution-тэй ижил, CUDA дээр transfer болон execution нийлбэр.
+  \item \texttt{speedup}: sequential total хугацаатай харьцуулсан хурд нэмэгдэл.
+  \item \texttt{correct}: эрэмбэлэлт зөв эсэх.
+\end{itemize}
+
+\section{Үр дүн ба харьцуулсан шинжилгээ}
+
+\subsection{Execution time ба SpeedUp}
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{rrrrrr}
+\toprule
+\textbf{n} & \textbf{Sequential ms} & \textbf{std::thread ms} & \textbf{OpenMP ms} & \textbf{std SpeedUp} & \textbf{OpenMP SpeedUp} \\
+\midrule
+10,000 & 1.914 & 1.088 & 0.795 & 1.76 & 2.41 \\
+50,000 & 20.180 & 3.917 & 7.650 & 5.15 & 2.64 \\
+100,000 & 29.484 & 6.468 & 6.563 & 4.56 & 4.49 \\
+500,000 & 161.456 & 28.450 & 43.916 & 5.68 & 3.68 \\
+1,000,000 & 351.441 & 59.726 & 66.433 & 5.88 & 5.29 \\
+\bottomrule
+\end{tabular}
+\caption{Benchmark-ийн нийт хугацаа ба SpeedUp}
+\label{tab:execution}
+\end{table}
+
+Хүснэгт~\ref{tab:execution}-ээс харахад бүх хэмжээнд parallel хувилбарууд sequential хувилбараас хурдан байна. 10,000 элемент дээр OpenMP хамгийн хурдан гарсан боловч хугацаа маш бага тул хэмжилтийн хэлбэлзэл, runtime overhead хүчтэй нөлөөлж болно. 50,000-аас дээш хэмжээтэй өгөгдөл дээр \texttt{std::thread} тогтвортой сайн гарч, 1,000,000 элемент дээр 5.88x SpeedUp үзүүлсэн.
+
+\subsection{Efficiency}
+Thread-ийн тоо 16 тул Efficiency-г $SpeedUp/16\times100\%$ гэж тооцлоо.
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{rrr}
+\toprule
+\textbf{n} & \textbf{std::thread Efficiency} & \textbf{OpenMP Efficiency} \\
+\midrule
+10,000 & 10.99\% & 15.04\% \\
+50,000 & 32.20\% & 16.49\% \\
+100,000 & 28.49\% & 28.08\% \\
+500,000 & 35.47\% & 22.98\% \\
+1,000,000 & 36.78\% & 33.06\% \\
+\bottomrule
+\end{tabular}
+\caption{16 thread дээрх Efficiency}
+\label{tab:efficiency}
+\end{table}
+
+Efficiency 100\%-д хүрэхгүй байгаа нь merge үе шат, санах ойн зурвасын өргөн, thread үүсгэлт ба synchronization overhead, мөн Heap Sort-ийн өөрийн хамааралтай холбоотой. Том өгөгдөл дээр ажлын хэмжээ өсөхөд overhead-ийн харьцангуй нөлөө буурч, Efficiency сайжирсан.
+
+\subsection{Total operations ба achievable performance}
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{rrrrr}
+\toprule
+\textbf{n} & \textbf{$n\log_2 n$ operations} & \textbf{Seq Mops/s} & \textbf{std Mops/s} & \textbf{OpenMP Mops/s} \\
+\midrule
+10,000 & $1.33\times10^5$ & 69.44 & 122.14 & 167.05 \\
+100,000 & $1.66\times10^6$ & 56.33 & 256.80 & 253.06 \\
+1,000,000 & $1.99\times10^7$ & 56.71 & 333.72 & 300.03 \\
+\bottomrule
+\end{tabular}
+\caption{Ойролцоолсон operations ба achievable performance}
+\label{tab:performance}
+\end{table}
+
+Sequential хувилбарын performance ойролцоогоор 56--69 Mops/s орчимд байна. Харин 1,000,000 элемент дээр \texttt{std::thread} 333.72 Mops/s, OpenMP 300.03 Mops/s хүрч, олон цөмийн давуу тал илэрсэн.
+
+\subsection{CUDA data transfer}
+Одоогийн орчинд CUDA device илрээгүй тул \texttt{benchmark\_all.cu} програм CUDA мөрийг \texttt{results.csv}-д нэмээгүй. Гэхдээ кодын хэмжилтийн хэсэг нь GPU-тэй машин дээр \texttt{cudaEventElapsedTime} ашиглан H2D, kernel+merge, D2H хугацааг тусад нь бичихээр бүтээгдсэн.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{rrrr}
+\toprule
+\textbf{n} & \textbf{H2D bytes} & \textbf{D2H bytes} & \textbf{Total transfer} \\
+\midrule
+10,000 & 40 KB & 40 KB & 80 KB \\
+100,000 & 400 KB & 400 KB & 800 KB \\
+1,000,000 & 4 MB & 4 MB & 8 MB \\
+\bottomrule
+\end{tabular}
+\caption{CUDA хувилбарын дамжуулах өгөгдлийн хэмжээ}
+\label{tab:transfer}
+\end{table}
+
+CUDA-ийн нийт хугацаанд зөвхөн kernel бус, host-device дамжуулалт болон CPU merge багтана. Тиймээс жижиг өгөгдөл дээр transfer overhead давамгайлах магадлалтай, харин том өгөгдөл дээр GPU-ийн олон цөмийн ашиг нэмэгдэх боломжтой.
+
+\subsection{График үр дүн}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\linewidth]{execution_times.png}
+  \caption{Sequential, std::thread, OpenMP нийт хугацааны харьцуулалт}
+  \label{fig:execution_times}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\linewidth]{speedup_results.png}
+  \caption{Sequential baseline-тай харьцуулсан SpeedUp}
+  \label{fig:speedup}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\linewidth]{execution_only.png}
+  \caption{Execution-only хугацааны харьцуулалт}
+  \label{fig:execution_only}
+\end{figure}
+
+Зураг~\ref{fig:execution_times} болон Зураг~\ref{fig:speedup}-аас parallel хувилбаруудын давуу тал өгөгдлийн хэмжээ өсөх тусам илүү тогтвортой болж байгааг харж болно. 50,000 болон 500,000 элемент дээр OpenMP-оос \texttt{std::thread} илүү хурдан гарсан нь OpenMP runtime scheduling, merge үеийн synchronization, тухайн ажиллуулалтын нөхцөлтэй холбоотой байж болно. 100,000 болон 1,000,000 элемент дээр хоёр CPU parallel хувилбарын зөрүү багассан.
+
+\subsection{Аргуудын чанарын харьцуулалт}
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{p{2.6cm}p{3.4cm}p{3.7cm}p{3.8cm}}
+\toprule
+\textbf{Арга} & \textbf{Давуу тал} & \textbf{Сул тал} & \textbf{Тохиромжтой нөхцөл} \\
+\midrule
+Sequential & Энгийн, deterministic, baseline хэмжилтэд тохиромжтой. & Том өгөгдөл дээр удаан. & Correctness шалгалт, жижиг input. \\
+std::thread & Thread lifecycle, chunk, merge-г гараар нарийн хянах боломжтой. & Код урт, merge thread их үүсвэл overhead нэмэгдэнэ. & Олон цөмтэй CPU, custom scheduling хэрэгтэй үед. \\
+OpenMP & Directive ашигладаг тул код богино, туршихад хурдан. & Runtime overhead ба scheduling сонголтоос хамаарна. & Shared-memory CPU дээр хурдан parallel prototype хийхэд. \\
+CUDA & GPU-ийн олон thread ашиглах боломжтой, transfer хугацааг тусад нь хэмждэг. & Device хэрэгтэй, H2D/D2H overhead-тэй, энэ heap зохиомж GPU-д бүрэн оновчтой биш. & Том өгөгдөл, GPU нөөцтэй орчин, kernel optimization хийх үед. \\
+\bottomrule
+\end{tabular}
+\caption{Дөрвөн хэрэгжилтийн чанарын харьцуулалт}
+\label{tab:quality}
+\end{table}
+
+\section{Хэлэлцүүлэг}
+Энэ төслийн хамгийн чухал ажиглалт нь parallel sort-ийн хурд зөвхөн thread-ийн тооноос хамаарахгүй явдал юм. Chunk бүрийг тусад нь эрэмбэлэх үед parallel хэсэг сайн ажиллаж байгаа боловч бүх chunk-ийг нэг бүрэн эрэмбэлэгдсэн массив болгохын тулд merge pass хийх шаардлагатай. Merge pass бүр санах ойд дараалсан уншилт-бичилт хийдэг бөгөөд энэ үе шат thread synchronization болон memory bandwidth-ийн хязгаартай тулгардаг.
+
+\texttt{std::thread} хувилбар merge бүрт thread-үүдийг дахин үүсгэж байгаа боловч хэмжилтийн орчинд ихэнх том input дээр OpenMP-оос хурдан гарсан. Энэ нь OpenMP runtime-ийн scheduling overhead, thread pool-ийн тохиргоо, тухайн CPU-ийн ачаалал зэрэг хүчин зүйлээс хамаарч болно. Нөгөө талаас OpenMP кодын хувьд илүү цэвэр, засварлахад амар бөгөөд бага кодоор parallel хувилбар гаргах давуу талтай.
+
+CUDA хэрэгжилт нь даалгаврын GPU шаардлагыг хангах бүтцийг агуулсан: device memory allocation, H2D copy, kernel launch, D2H copy, CPU merge, validation. Гэхдээ одоогийн машин дээр CUDA device байхгүй учраас бодит CUDA хугацааг энэ тайланд оруулах боломжгүй. GPU-тэй орчинд \texttt{make benchmark} ажиллуулахад \texttt{results.csv}-д CUDA мөрүүд нэмэгдэж, \texttt{plot\_results.py} нь \texttt{cuda\_transfer\_times.png} графикийг автоматаар үүсгэнэ.
+
+\section{Дүгнэлт}
+Heap Sort алгоритмыг sequential, \texttt{std::thread}, OpenMP, CUDA гэсэн дөрвөн хэрэгжилтээр боловсруулж, CPU дээрх гурван хувилбарыг бодитоор хэмжив. 1,000,000 элемент дээр sequential хувилбар 351.44 ms байсан бол \texttt{std::thread} 59.73 ms, OpenMP 66.43 ms болж, respectively 5.88x болон 5.29x SpeedUp гарлаа. Энэ нь массивыг chunk-д хувааж тус бүрийг parallel эрэмбэлээд дараа нь merge хийх арга олон цөмт CPU дээр үр дүнтэй болохыг харуулж байна.
+
+Жижиг өгөгдөл дээр parallel overhead мэдэгдэхүйц хэвээр байдаг. Том өгөгдөл дээр ажлын хэмжээ өсөх тул overhead-ийн харьцангуй нөлөө буурч, CPU parallel хувилбарууд илүү ашигтай болсон. Efficiency 100\%-д хүрээгүй нь Amdahl-ийн хууль, merge үе шат, санах ойн зурвасын өргөн, Heap Sort-ийн data dependency-тэй нийцэж байна.
+
+CUDA хувилбарын код бэлэн боловч энэ орчинд GPU төхөөрөмж илрээгүй тул CUDA-ийн бодит execution болон transfer time хэмжигдээгүй. Дараагийн сайжруулалтаар GPU-тэй машин дээр benchmark-ийг дахин ажиллуулж, CUDA kernel-ийг shared memory ашиглах, нэг chunk-ийг олон thread хамтран эрэмбэлэх, эсвэл GPU-д илүү тохиромжтой sort primitive ашиглах чиглэлээр оновчлох шаардлагатай.
+
+\section{Ашигласан материал}
+\begin{thebibliography}{99}
+
+\bibitem{cormen2009}
+T.~H. Cormen, C.~E. Leiserson, R.~L. Rivest, and C.~Stein,
+\textit{Introduction to Algorithms}, 3rd ed.
+Cambridge, MA, USA: MIT Press, 2009.
+
+\bibitem{pacheco2011}
+P.~S. Pacheco,
+\textit{An Introduction to Parallel Programming}.
+Burlington, MA, USA: Morgan Kaufmann, 2011.
+
+\bibitem{amdahl1967}
+G.~M. Amdahl,
+``Validity of the single processor approach to achieving large scale computing capabilities,''
+in \textit{Proc. AFIPS Spring Joint Computer Conf.}, 1967, pp. 483--485.
+
+\bibitem{chandra2001}
+R.~Chandra, L.~Dagum, D.~Kohr, D.~Maydan, J.~McDonald, and R.~Menon,
+\textit{Parallel Programming in OpenMP}.
+San Francisco, CA, USA: Morgan Kaufmann, 2001.
+
+\bibitem{kirk2016}
+D.~B. Kirk and W.-m. W. Hwu,
+\textit{Programming Massively Parallel Processors: A Hands-on Approach}, 3rd ed.
+Burlington, MA, USA: Morgan Kaufmann, 2016.
+
+\bibitem{nvidia2026}
+NVIDIA,
+``CUDA C++ Programming Guide,''
+[Online]. Available: \url{https://docs.nvidia.com/cuda/cuda-c-programming-guide/}.
+Accessed: Apr. 30, 2026.
+
+\bibitem{cppreference2026}
+cppreference.com,
+``std::thread,''
+[Online]. Available: \url{https://en.cppreference.com/w/cpp/thread/thread}.
+Accessed: Apr. 30, 2026.
+
+\end{thebibliography}
+
+\end{document}
